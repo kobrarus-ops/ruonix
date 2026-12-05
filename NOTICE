@@ -1,0 +1,29 @@
+Атрибуция и сторонние лицензии
+================================
+
+RuVoice TTS — github.com/kost-t-human/ruvoice-tts (CC BY-NC-SA 4.0).
+  Форк RuOnix TTS основан на его коде; исходная лицензия сохранена.
+
+Silero Models — github.com/snakers4/silero-models
+  Модель синтеза v5_5_ru и голоса ru_voices: CC BY-NC-SA 4.0.
+  Только некоммерческое использование.
+
+Silero TTS ONNX — github.com/some1-in-here/silero-tts-onnx (CC BY-NC-SA 4.0).
+  Обёртка моделей для ONNX Runtime.
+
+Голоса набора cis_ru — MIT (см. LICENSE внутри пака).
+
+Sonic — github.com/waywardgeek/sonic (Apache License 2.0).
+  Изменение темпа без изменения высоты тона.
+
+Прочие источники словарей и данных перечислены в NORMALIZER.md и README.md
+со ссылками на первоисточники; их лицензии действуют отдельно.
+
+Морфологический словарь AOT (по Зализняку) — github.com/sokirko74/morph_dict
+  Файл assets/morph.bin — производная таблица «форма → часть речи, род, число, падеж»,
+  собранная tools/aot_morph.py из данных AOT. Исходный словарь распространяется под
+  GNU LGPL; на самом репозитории лицензионного файла нет — уточнить у первоисточника
+  (aot.ru) перед распространением за пределами личного использования.
+
+Белорусская грамматическая база — github.com/Belarus/GrammarDB (CC BY-SA 4.0).
+  Используется при сборке словаря ударений белорусского пака (в репозиторий не входит).

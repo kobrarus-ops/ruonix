@@ -1,0 +1,12 @@
+RuOnix TTS — производная работа от RuVoice TTS (github.com/kost-t-human/ruvoice-tts).
+
+Код и ресурсы приложения распространяются под лицензией
+Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International
+(CC BY-NC-SA 4.0): https://creativecommons.org/licenses/by-nc-sa/4.0/
+
+Вы вправе использовать, изменять и распространять работу только некоммерчески,
+с указанием автора и под той же лицензией.
+
+Модель синтеза речи Silero v5_5_ru и её производные — CC BY-NC-SA 4.0
+(github.com/snakers4/silero-models). Модели набора cis_ru — MIT.
+Подробная атрибуция — в файле NOTICE.
