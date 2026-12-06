@@ -656,8 +656,8 @@
     <string name="about_updates_hint">The app checks the version itself, downloads the APK and verifies sha256. No app store involved.</string>
     <string name="about_update_check">Check for updates</string>
     <string name="about_update_checking">Checking for updates…</string>
-    <string name="about_update_none">This is the latest version (server has %1$s).</string>
-    <string name="about_update_none_no_data">The server has no version data.</string>
+    <string name="about_update_none">This is the latest version (source has %1$s).</string>
+    <string name="about_update_none_no_data">The update source has no version data.</string>
     <string name="about_update_found">Version %1$s (build %2$d) is available, %3$d MB.</string>
     <string name="about_update_download">Download and install</string>
     <string name="about_update_downloading">Downloading: %1$d %% (%2$d of %3$d MB)</string>

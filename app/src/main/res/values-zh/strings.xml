@@ -656,8 +656,8 @@
     <string name="about_updates_hint">应用自行查询版本、下载 APK 并校验 sha256，不经过应用商店。</string>
     <string name="about_update_check">检查更新</string>
     <string name="about_update_checking">正在检查更新…</string>
-    <string name="about_update_none">已是最新版本（服务器为 %1$s）。</string>
-    <string name="about_update_none_no_data">服务器没有版本信息。</string>
+    <string name="about_update_none">已是最新版本（更新源为 %1$s）。</string>
+    <string name="about_update_none_no_data">更新源没有版本信息。</string>
     <string name="about_update_found">可用版本 %1$s（构建 %2$d），%3$d MB。</string>
     <string name="about_update_download">下载并安装</string>
     <string name="about_update_downloading">正在下载：%1$d %%（%2$d / %3$d MB）</string>

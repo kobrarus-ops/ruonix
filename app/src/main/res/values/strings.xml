@@ -739,8 +739,8 @@ ONNX-обёртка моделей: github.com/some1-in-here/silero-tts-onnx (CC
     <string name="about_updates_hint">Приложение само проверяет версию, качает APK и сверяет sha256. Магазин приложений не участвует.</string>
     <string name="about_update_check">Проверить обновления</string>
     <string name="about_update_checking">Проверяю обновления…</string>
-    <string name="about_update_none">Установлена последняя версия (на сервере %1$s).</string>
-    <string name="about_update_none_no_data">На сервере нет данных о версии.</string>
+    <string name="about_update_none">Установлена последняя версия (в источнике %1$s).</string>
+    <string name="about_update_none_no_data">В источнике обновлений нет данных о версии.</string>
     <string name="about_update_found">Доступна версия %1$s (сборка %2$d), %3$d МБ.</string>
     <string name="about_update_download">Скачать и установить</string>
     <string name="about_update_downloading">Качаю: %1$d %% (%2$d из %3$d МБ)</string>
