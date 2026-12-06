@@ -18,8 +18,7 @@ import java.util.zip.ZipInputStream
 object PackStore {
     private const val TAG = "RuOnix"
 
-    /** Каталог манифеста паков рядом с манифестом основных моделей. */
-    const val BASE = ModelStore.BASE + "packs/"
+    // Где лежит packs.json и архивы — [UpdateSource] (GitHub Releases или свой сервер).
 
     data class Spec(
         val id: String,
@@ -34,7 +33,7 @@ object PackStore {
     fun dir(context: android.content.Context): File = File(context.filesDir, "packs")
 
     fun fetchManifest(): List<Spec> {
-        val text = httpGet(BASE + "packs.json")
+        val text = httpGet(UpdateSource.packsManifestUrl())
         val arr = JSONObject(text).getJSONArray("packs")
         val out = ArrayList<Spec>(arr.length())
         for (i in 0 until arr.length()) {
@@ -122,7 +121,7 @@ object PackStore {
         isCancelled: () -> Boolean,
     ) {
         var have = from
-        val conn = (URL(BASE + spec.file).openConnection() as HttpURLConnection).apply {
+        val conn = (URL(UpdateSource.packFileUrl(spec.file)).openConnection() as HttpURLConnection).apply {
             connectTimeout = 20000
             readTimeout = 30000
             instanceFollowRedirects = true

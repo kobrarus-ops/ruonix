@@ -17,10 +17,8 @@ import java.security.MessageDigest
 object ModelStore {
     private const val TAG = "RuOnix"
 
-    /** Откуда берутся модели: каталог, где лежат models.json и шесть файлов ONNX. */
-    // Адрес раздачи приходит из BuildConfig (gradle.properties, в git не лежит):
-    // в публичной сборке — GitHub Releases, в личной — свой сервер.
-    const val BASE = BuildConfig.UPDATE_BASE + "models/"
+    // Откуда берутся модели — [UpdateSource]: GitHub Releases (плоские имена) или свой сервер
+    // (каталог models/). Здесь только манифест и файлы, паки — в [PackStore].
 
     data class FileSpec(val name: String, val size: Long, val sha256: String)
 
@@ -58,7 +56,7 @@ object ModelStore {
     }
 
     fun fetchManifest(): Manifest {
-        val text = httpGet(BASE + "models.json")
+        val text = httpGet(UpdateSource.modelsManifestUrl())
         val root = JSONObject(text)
         val arr = root.getJSONArray("files")
         val files = ArrayList<FileSpec>(arr.length())
@@ -159,7 +157,7 @@ object ModelStore {
         var have = if (part.isFile) part.length() else 0L
         if (have > spec.size) { part.delete(); have = 0L }
 
-        val conn = (URL(BASE + spec.name).openConnection() as HttpURLConnection).apply {
+        val conn = (URL(UpdateSource.modelFileUrl(spec.name)).openConnection() as HttpURLConnection).apply {
             connectTimeout = 20000
             readTimeout = 30000
             instanceFollowRedirects = true

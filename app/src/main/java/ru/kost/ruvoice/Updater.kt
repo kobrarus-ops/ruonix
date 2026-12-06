@@ -17,10 +17,8 @@ import java.net.URL
  * поэтому установку из этого источника пользователь разрешает сам (Android 8+).
  */
 object Updater {
-    // Адрес раздачи приходит из BuildConfig (gradle.properties, в git не лежит).
-    const val BASE = BuildConfig.UPDATE_BASE
-    const val VERSION_URL = BASE + "version.json"
-    const val HISTORY_URL = BASE + "history.html"
+    // Адрес раздачи — в [UpdateSource]: публичная сборка идёт в GitHub Releases,
+    // личная — на свой сервер (адрес из gradle.properties, в git не лежит).
 
     /** Что написано в version.json на сервере. */
     data class Remote(
@@ -52,15 +50,16 @@ object Updater {
     /** Проверка обновления: сеть в вызывающем потоке, исключения не летят — они в [State.error]. */
     fun check(ctx: Context): State {
         val (name, code) = installed(ctx)
+        if (!UpdateSource.enabled) return State(name, code, null, "обновления выключены в этой сборке")
         return try {
-            val o = JSONObject(httpGet(VERSION_URL))
+            val o = JSONObject(httpGet(UpdateSource.versionUrl()))
             val apk = o.getString("apk")
             State(
                 name, code,
                 Remote(
                     versionName = o.optString("versionName", "?"),
                     versionCode = o.optLong("versionCode", 0L),
-                    apkUrl = if (apk.startsWith("http")) apk else BASE + apk,
+                    apkUrl = if (apk.startsWith("http")) apk else UpdateSource.base + apk,
                     size = o.optLong("size", 0L),
                     sha256 = o.optString("sha256", "").lowercase(),
                     changelog = o.optString("changelog", ""),

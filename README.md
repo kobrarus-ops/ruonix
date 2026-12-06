@@ -127,23 +127,41 @@ RuVoice заворачивает модель в `TextToSpeechService` и доб
   синхронизация паков, `bases` у голосов наборов, эталон русского пути с cis-вариантами).
   Новых падений относительно базы 0.2.3 нет.
 
-### Сборка форка
+### Откуда приложение берёт обновления
 
-Адрес, откуда приложение берёт обновления и паки, в коде не задан:
+Два источника, выбираются сборкой (класс `UpdateSource`):
 
-- вариант **personal** — адрес из `gradle.properties` (`ruonix.updateBase`), сборка для себя,
-  версия получает суффикс `-personal`;
-- варианты **full** / **lite** — адрес только из переменной окружения при сборке; не задана —
-  проверка обновлений и установка паков выключены.
+- **GitHub Releases** — публичные сборки `full` / `lite`. В коде только `владелец/репозиторий`
+  (`BuildConfig.UPDATE_REPO = "kobrarus-ops/ruonix"`), адреса сервера нет вообще. Ассеты лежат
+  плоско в последнем релизе: `version.json`, `models.json`, шесть файлов ONNX, `packs.json`,
+  zip-архивы паков, APK. Скачивание идёт через `releases/latest/download/<имя>` — без токена
+  и без API-лимита, докачка с места обрыва работает (GitHub отвечает `206` на `Range`).
+- **Свой сервер раздачи** — личная сборка `personal`: адрес из `gradle.properties`
+  (`ruonix.updateBase`), в git не попадает; раскладка каталогами `models/`, `models/packs/`.
+
+Оба пустых — обновления и паки выключены, приложение работает на том, что уже стоит.
 
 ```sh
-cp gradle.properties.example gradle.properties   # и указать свой адрес в ruonix.updateBase
-./gradlew assemblePersonalDebug                   # личная сборка с обновлениями
-./gradlew assembleFullDebug                       # публичная: без сетевых адресов в коде
-RUONIX_UPDATE_BASE=https://example.org/ruonix/ ./gradlew assembleFullRelease
+./gradlew assembleFullDebug        # публичная: обновления с GitHub Releases
+./gradlew assemblePersonalDebug    # личная: адрес из gradle.properties
+RUONIX_UPDATE_BASE=https://example.org/ruonix/ ./gradlew assembleFullRelease  # свой сервер вместо GitHub
 ```
 
-## Сборка из исходников
+### Выпуск новой версии
+
+1. Поднять `versionCode` (`апстрим × 100 + сборка`) и `versionName` в `app/build.gradle.kts`.
+2. Собрать APK, положить рядом с ним `version.json` (имя, код, размер и sha256 APK),
+   `models.json`, `packs.json`, файлы моделей и паки.
+3. `gh release create v<версия> --latest <файлы>` — приложение увидит релиз сразу:
+   `releases/latest` указывает на последний не-черновик.
+4. Суммы моделей и паков лежат в манифестах, сумма APK — в `version.json`; приложение
+   сверяет их после скачивания и не примет подменённый файл.
+
+## Сборка из исходников (апстрим, PyTorch)
+
+Ниже — путь исходного RuVoice. Форк собирается иначе: движок на ONNX Runtime,
+модели не конвертируются из `v5_5_ru.pt`, а качаются готовыми файлами из релиза
+(см. «Отличия форка»), поэтому для сборки форка нужны только JDK 17 и Android SDK 35.
 
 Модели в репозитории не лежат (это сконвертированный пакет Silero, его проще собрать локально, чем хранить в git), поэтому перед сборкой их нужно получить. Нужны JDK 17, Android SDK 35, Python 3 с PyTorch.
 

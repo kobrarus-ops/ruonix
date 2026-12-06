@@ -55,7 +55,7 @@ class AboutActivity : AppCompatActivity() {
         install.setOnClickListener { downloadAndInstall() }
         findViewById<MaterialButton>(R.id.history).setOnClickListener {
             try {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Updater.HISTORY_URL)))
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(UpdateSource.historyUrl())))
             } catch (e: ActivityNotFoundException) {
                 status.text = getString(R.string.about_update_failed, e.message ?: "нет браузера")
             }

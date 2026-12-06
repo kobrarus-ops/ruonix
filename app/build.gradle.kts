@@ -26,6 +26,11 @@ android {
         // (ruonix.updateBase), public — из переменной окружения RUONIX_UPDATE_BASE.
         // Пусто — приложение считает, что проверка обновлений недоступна.
         buildConfigField("String", "UPDATE_BASE", "\"\"")
+        // Источник обновлений публичных сборок — GitHub Releases этого репозитория.
+        // Публичная информация, не секрет: version.json, models.json, packs.json, файлы
+        // моделей, архивы паков и APK берутся из releases/latest/download/<имя>.
+        // У личной сборки (personal) пусто — она ходит на свой сервер из gradle.properties.
+        buildConfigField("String", "UPDATE_REPO", "\"kobrarus-ops/ruonix\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += listOf("arm64-v8a") }
     }
@@ -41,6 +46,7 @@ android {
             dimension = "model"
             buildConfigField("boolean", "BUILTIN_MODEL", "true")
             versionNameSuffix = "-personal"
+            buildConfigField("String", "UPDATE_REPO", "\"\"")
             buildConfigField("String", "UPDATE_BASE", "\"" + (localProps.getProperty("ruonix.updateBase")
                 ?: rootProject.findProperty("ruonix.updateBase")?.toString()
                 ?: "").let { if (it.isEmpty() || it.endsWith("/")) it else "$it/" } + "\"")
