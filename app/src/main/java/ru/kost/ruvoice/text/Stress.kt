@@ -64,7 +64,34 @@ class Stress(private val d: SileroData, private val models: StressModels, privat
         return kaRe.replace(s) { m -> if (m.groupValues[1].replace("+", "").lowercase().replace('ё', 'е') in words) m.groupValues[1] + "ка" else m.value }
     }
 
+    /** Растяжка «Ка-а-амил» → «Кааамил» (правило stretch): такого слова нет ни в словарях, ни у модели, ударение уходит
+     * куда попало (жалоба 14.12.2026). Серию из трёх и больше одинаковых гласных схлопываем до одной, слово получает
+     * ударение как обычное («Кам+ил»), потом серию возвращаем: «Кааам+ил», «н+еееет». Две подряд не трогаем: «кооператив». */
+    private val runRe = Regex("([аоуыэиеяёю])\\1{2,}", RegexOption.IGNORE_CASE)
     private fun ruApply(sentence: String, source: String): String {
+        if (!runRe.containsMatchIn(sentence)) return ruApplyPlain(sentence, source)
+        fun key(w: String) = w.replace("+", "").lowercase().replace('ё', 'е')
+        val counts = ArrayList<Pair<String, IntArray>>()   // схлопнутое слово → сколько букв было на месте каждой его буквы
+        val collapsed = wordRe.replace(sentence) { m ->
+            if (!runRe.containsMatchIn(m.value)) return@replace m.value
+            val w = m.value.replace("+", ""); val cnt = ArrayList<Int>(); var i = 0
+            while (i < w.length) {
+                var j = i + 1
+                while (j < w.length && w[j].lowercaseChar() == w[i].lowercaseChar()) j++
+                if (j - i >= 3 && w[i].lowercaseChar() in vowels) { cnt += j - i; i = j } else { cnt += 1; i++ }
+            }
+            runRe.replace(m.value) { it.value.take(1) }.also { counts += key(it) to cnt.toIntArray() }
+        }
+        val s = ruApplyPlain(collapsed, runRe.replace(source) { it.value.take(1) })
+        return wordRe.replace(s) { m ->
+            val k = counts.indexOfFirst { it.first == key(m.value) }
+            if (k < 0) return@replace m.value
+            val cnt = counts.removeAt(k).second; var j = 0
+            buildString { for (c in m.value) if (c == '+') append(c) else { append(c); repeat(cnt[j++] - 1) { append(c.lowercaseChar()) } } }
+        }
+    }
+
+    private fun ruApplyPlain(sentence: String, source: String): String {
         var s = sentence
         fun step(name: String, next: String) { trace?.add("$name: $next"); s = next }
         trace?.add("input: $sentence")
@@ -216,11 +243,17 @@ class Stress(private val d: SileroData, private val models: StressModels, privat
         return '-' !in v && v !in vseCmpNot && (v.endsWith("ее") || v in vseCmp)
     }
     private val samNameRe = Regex("самого\\s+(\\p{L})", RegexOption.IGNORE_CASE)
+    /** «самому» — «сам», когда дальше имя с заглавной или одушевлённое существительное в дат. («самом+у Андрею», «самом+у императору»;
+     * BERT: «с+амому»). По narusco+СинТагРус 132:25, весь «с+амому» — перед прилагательным («самому большому») или после
+     * «к/по/тому/этому/же» («к с+амому краю», «тому самому Герострату») (жалоба 14.12.2026). */
+    private val samDatRe = Regex("самому\\s+(\\p{L})", RegexOption.IGNORE_CASE)
+    private val samDatPlace = setOf("к", "ко", "по", "тому", "этому", "же", "одному", "самому")
     /** start — sentence начинается с начала предложения (сегменты конвейера — да; обрывки словарей в GramPassCorpusTest — нет). */
     internal fun gramPass(sentence: String, start: Boolean = true, source: String = sentence): String {
         if (d.gram.isEmpty()) return sentence
         // регистр слова после «самого» — из исходного текста, по порядку вхождений
         val samCaps = samNameRe.findAll(source).map { it.groupValues[1][0].isUpperCase() }.toList(); var samI = 0
+        val samDatCaps = samDatRe.findAll(source).map { it.groupValues[1][0].isUpperCase() }.toList(); var samDatI = 0
         val sb = StringBuilder(sentence)
         var prev = ""; var prev2 = ""; var prev3 = ""; var prev4 = ""; var prevStart = -1; var prevEnd = -1; var offset = 0
         var chainHead = ""   // слово перед цепочкой прилагательных во мн. ч., кончающейся на prev
@@ -292,9 +325,19 @@ class Stress(private val d: SileroData, private val models: StressModels, privat
                 for (c in half) if (c == '+') out.append('+') else { out.append(if (raw[k].isUpperCase()) c.uppercaseChar() else c); k++ }
                 sb.replace(start, start + raw.length, out.toString()); offset += out.length - raw.length
             }
+            if (e == null && w == "самому" && nxt.isNotEmpty()) {
+                val caps = samDatCaps.getOrNull(samDatI++) ?: false
+                val t = morph?.tags(nxt) ?: 0
+                val nounDat = Morph.isNoun(t) && Morph.animate(t) && !Morph.isAdjective(t) && (Morph.nounCases(t, false) + Morph.nounCases(t, true)).contains(Case.DAT)
+                if (prev !in samDatPlace && (caps || nounDat)) { sb.insert(m.range.first + offset + 5, '+'); offset++ }   // «самом+у Андрею»
+            }
             if (e == null && w == "самого" && nxt.isNotEmpty()) {
                 val caps = samCaps.getOrNull(samI++) ?: false
-                if (caps && prev !in samPlace) { sb.insert(m.range.first + offset + 5, '+'); offset++ }   // «самог+о Зарецкого»
+                // и перед одушевлённым существительным в род.: «самог+о мерзавца» (жалоба 14.12.2026); по narusco+СинТагРус без
+                // samPlace все «с+амого» перед прилагательным, но место без предлога бывает: «достигли с+амого дна» — потому только одушевлённые
+                val t = morph?.tags(nxt) ?: 0
+                val nounGen = Morph.isNoun(t) && Morph.animate(t) && !Morph.isAdjective(t) && (Morph.nounCases(t, false) + Morph.nounCases(t, true)).contains(Case.GEN)
+                if ((caps || nounGen) && prev !in samPlace) { sb.insert(m.range.first + offset + 5, '+'); offset++ }   // «самог+о Зарецкого»
             }
             if (vse) { sb.insert(prevStart + prevOffset + 2, '+'); offset++ }
             else if (adjacent && prev == "все" && vseYo(w)) {   // «все сильнее» → «вс+ё сильнее»
@@ -504,12 +547,15 @@ class Stress(private val d: SileroData, private val models: StressModels, privat
     /** Дефис после такой приставки модель растягивает в паузу («из-п+од», «по-друг+ому» на слух хуже, чем через пробел).
      * Подменяем только в символах для модели: длина та же, accented с дефисом остаётся для tokens/align/подсветки.
      * Только русский путь: у слоя со своими ударениями ключа нет ([BeLayer.unsupported]), «по-русски» в белорусском
-     * тексте идёт как есть. */
-    private val prefixHyphenRe = Regex("(?<![а-яё+])(во|по|из)-(?=[а-яё])", RegexOption.IGNORE_CASE)
+     * тексте идёт как есть. «в-третьих», «в-четвёртых» — так же (жалоба 14.12.2026). */
+    private val prefixHyphenRe = Regex("(?<![а-яё+])(во|по|из|в)-(?=[а-яё])", RegexOption.IGNORE_CASE)
+    private val doubleChRe = Regex("(?<=[аеёиоуыэюя])чч(?!ч)", RegexOption.IGNORE_CASE)
     fun forModel(accented: String): String {
         var s = if (own == null && rules.on("prefix_space")) prefixHyphenRe.replace(accented, "$1 ") else accented
         // «Пиноккио», «Никки»: двойное «кк» модель читает как «пк»; в русском оно и так звучит одним [к] (хоккей, аккорд)
-        if (own == null && rules.on("double_k")) s = s.replace("кк", "к").replace("Кк", "К")
+        // «Карпаччо», «Фибоначчи»: «чч» модель тянет сплошным шипением без смычки, слышно долгое «щ»; «тч» она читает со смычкой,
+        // и это тот же звук [ч:] («лётчик»), длина та же (замер по пяти голосам, 17.12.2026)
+        if (own == null && rules.on("double_k")) s = s.replace("кк", "к").replace("Кк", "К").replace(doubleChRe, "тч")
         return s
     }
 
@@ -561,7 +607,10 @@ class Stress(private val d: SileroData, private val models: StressModels, privat
     /** Слова, где «+е» из фразы значит «е», а акцентор вписал бы «ё»: «суета су+ет», «я съ+ем», «М+ел Гибсон», «ст+ек».
      * Общее правило «не ставить ё в слово с +» нельзя: системные фразы пишут «ещ+е», «сч+ета», «пад+еж» и ждут «ё» от
      * акцентора (прогон 2762 фраз, 13.11.2026). */
-    private val plusE = setOf("сует", "съем", "мел", "стек")
+    private val plusE = setOf("сует", "съем", "мел", "стек",
+        // ё-омографы из жалоб 14.12.2026: «Н+ебо!» без контекста акцентор делал «нёбо», «более соверш+енная» — «совершённая»,
+        // «из ноздр+ей» — «ноздрёй», «не см+ел» — «смёл»; «+» им ставят фразы и правила системного словаря
+        "небо", "ноздрей", "смел", "клешней", "ступней", "простыней", "соплей") + listOf("ый", "ая", "ое", "ой", "ым", "ую", "ых", "ые", "ыми", "ого", "ому", "ом", "ою").map { "совершенн$it" }
 
     private fun tokenize(sentence: String): Triple<List<String>, List<String>, List<Boolean>> {
         val tokens = ArrayList<String>(); val inputs = ArrayList<String>(); val mask = ArrayList<Boolean>()
@@ -602,9 +651,24 @@ class Stress(private val d: SileroData, private val models: StressModels, privat
         return w.substring(0, excStress) + "+" + w.substring(excStress)
     }
 
+    /** «трёхметровый», «четырёхдневный»: «ё» в первой части безударная, а ветка haveYo ставила на неё «+» («тр+ёхметровый»,
+     * 155 слов из словаря с форума, 08.12.2026). Модель видит «двух…» и ставит ударение во второй части: 152 из 155 верно,
+     * на «трёх…»/«трех…» как есть — 24. Первая гласная «двух» в выходе модели — гласная перед второй частью. */
+    private val numPrefixRe = Regex("(тр[её]х|четыр[её]х)([а-яё]*[аоуыэиеяёю][а-яё]*)")
+    /** То же у сложных слов с «ё» в первой части: «самол+ётостроения», «плат+ёжеспособный», «т+ёмноволосый». Модель видит слово
+     * через «е», ударение — лучшая гласная второй части. Только перечисленные первые части: общее правило (любая «ё» перед
+     * соединительной «о/е») цепляло имена («Бёрдеттом», «Гёмстеттер»). Суффиксы «-ов-/-оват-/-ость» — нет: «шёлковыми», «зелёноватый»,
+     * «жёсткостью», ударение на «ё»; «приёмочный» — тоже. Список собран из AOT, Викисловаря, книг и eyo_safe.txt (откуда «ё»
+     * ставит сама аппка). По AOT и Викисловарю (09.12.2026): на 113 тыс. слов с ударной «ё» срабатывает только
+     * на «зелёноармеец» (там «ё» и правда побочная), на безударной верно 427 из 526, раньше 0. ponytail: список, дополнять по жалобам. */
+    private val yoPrefixRe = Regex("((?:не|по)?(?:шёлко|самолёто|вертолёто|платёже|тёмно|чёрно|колёсо|щётко|плёнко|лепёшко|казённо|" +
+        "зелёно|амёбо|флёрдо|жёлче|перекрёстно|вперёд|щёлоче|лёссо|приёмо(?!ч)|веретёно|счёто|жёстко|объёмно|дёгте))" +
+        "(?!ват|ст(?:ь|и|ью|ей|ям|ями|ях)$|в[аеиоуыя][а-я]{0,2}$)([а-яё]*[аоуыэиеяёю][а-яё]*)")
+    private fun yoPrefix(w: String) = yoPrefixRe.matchEntire(w)?.takeIf { it.groupValues[2].length >= 4 }
+
     private fun accentorPass(sentence: String): String {
         val (raw, clean, mask) = tokenize(sentence)
-        val batch = clean.filterIndexed { i, _ -> mask[i] }
+        val batch = clean.filterIndexed { i, _ -> mask[i] }.map { w -> numPrefixRe.matchEntire(w)?.let { "двух" + it.groupValues[2] } ?: yoPrefix(w)?.let { w.replace('ё', 'е') } ?: w }
         val (stressProbs, yoProbs) = if (batch.isEmpty()) Pair(emptyArray(), emptyArray()) else models.accentor(batch)
         trace?.let { t -> for ((k, w) in batch.withIndex()) t += "  $w: " + stressProbs[k].take(w.count { it in vowels }.coerceAtLeast(1)).joinToString(" ") { "%.2f".format(it) } }
         val out = StringBuilder()
@@ -620,6 +684,22 @@ class Stress(private val d: SileroData, private val models: StressModels, privat
             val lower = rawWord.lowercase()
             val haveStress = '+' in lower; val haveYo = 'ё' in lower
             if (haveStress && haveYo) { out.append(rawWord); continue }
+            val num = if (!haveStress && cleanWord !in d.exceptions) numPrefixRe.matchEntire(lower) else null
+            if (num != null) {
+                val pl = num.groupValues[1].length; val rest = num.groupValues[2]
+                val v = rest.indices.filter { rest[it] in vowels }
+                val pred = (sp.indices.maxByOrNull { sp[it] } ?: 0) - 1   // гласные «двух…» без «у»
+                val k = if ('ё' in rest) pl + rest.indexOf('ё') else if (pred in v.indices && sp[pred + 1] > 0.5f) pl + v[pred] else -1
+                if (k >= 0) { out.append(rawWord.substring(0, k) + "+" + rawWord.substring(k)); continue }
+            }
+            val yoPre = if (!haveStress && haveYo) yoPrefix(lower) else null
+            if (yoPre != null) {
+                val pl = yoPre.groupValues[1].length; val rest = yoPre.groupValues[2]
+                val v = lower.indices.filter { lower[it] in vowels }
+                val best = v.indices.filter { it < sp.size && v[it] >= pl }.maxByOrNull { sp[it] }
+                val k = if ('ё' in rest) pl + rest.indexOf('ё') else best?.let { v[it] } ?: -1
+                if (k >= 0) { out.append(rawWord.substring(0, k) + "+" + rawWord.substring(k)); continue }
+            }
             if (!haveStress && haveYo) {
                 val yoPos = lower.indices.filter { lower[it] == 'ё' }
                 for ((k, p) in yoPos.withIndex()) rawWord = rawWord.substring(0, p + k) + "+" + rawWord.substring(p + k)

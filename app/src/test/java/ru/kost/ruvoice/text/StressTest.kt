@@ -26,6 +26,23 @@ class StressTest {
         assertEquals("+а м+ама", Stress(d, firstVowel).apply("а мама"))
     }
 
+    /** Растяжка «Ка-а-амил» → «Кааамил»: ударение как у «Камил», серия гласных возвращается; две подряд не схлопываются. */
+    @Test fun stretchedVowelStressedAsPlainWord() {
+        val s = Stress(d, firstVowel, mapOf("камил" to "кам+ил"))
+        assertEquals("Кааам+ил, н+ееет +и к+ооператив", s.apply("Кааамил, нееет и кооператив"))
+    }
+
+    /** Явное «+е» у слова из plusE остаётся «е», хотя акцентор хочет «ё» на ударной гласной; у прочих слов — «ё». */
+    @Test fun plusEKeepsE() {
+        val yoOnSecondE = object : StressModels {
+            override fun accentor(words: List<String>) = Pair(Array(words.size) { FloatArray(10) }, Array(words.size) { FloatArray(7).also { it[2] = 1f } })
+            override fun homo(ids: List<LongArray>, starts: LongArray, ends: LongArray) = FloatArray(ids.size)
+        }
+        val s = Stress(d, yoOnSecondE, rules = Rules(setOf("homo", "gram")))
+        assertEquals("соверш+енная", s.apply("соверш+енная"))
+        assertEquals("зел+ёный", s.apply("зел+еный"))
+    }
+
     @Test fun userStressIsKept() {
         assertEquals("мам+а", Stress(d, firstVowel).apply("мам+а"))
     }
@@ -257,6 +274,14 @@ class StressTest {
         assertEquals("до самого парижа", s.gramPass("до самого парижа", source = "до самого Парижа"))
         assertEquals("того самого зарецкого", s.gramPass("того самого зарецкого", source = "того самого Зарецкого"))
         assertEquals("самого лучшего", s.gramPass("самого лучшего"))
+        assertEquals("уничтожить самог+о мерзавца", s.gramPass("уничтожить самого мерзавца"))
+        assertEquals("ждали самого худшего", s.gramPass("ждали самого худшего"))
+        // «самому» перед именем или существительным в дат. — «сам», кроме «к/по/тому/этому самому» и прилагательного
+        assertEquals("сказать самом+у андрею", s.gramPass("сказать самому андрею", source = "Сказать самому Андрею"))
+        assertEquals("поклонился самом+у императору", s.gramPass("поклонился самому императору"))
+        assertEquals("подошёл к самому краю", s.gramPass("подошёл к самому краю"))
+        assertEquals("тому самому герострату", s.gramPass("тому самому герострату", source = "Тому самому Герострату"))
+        assertEquals("даже самому равнодушному", s.gramPass("даже самому равнодушному"))
     }
 
     /** Отчёт пользователя 29.09.2026: фразы из фэнтези-книги, где gramPass молчал или ошибался. */
@@ -382,6 +407,39 @@ class StressTest {
         assertEquals("н+омер сч+ёта", Stress(d, yo2).apply("н+омер сч+ета"))
         assertEquals("су+ёт", Stress(d, yo2).apply("сует"))
     }
+    @Test fun numPrefixYoUnstressed() {
+        // 08.12.2026: «тр+ёхметровый» — «+» вставал на «ё» первой части; модель видит «двух…», ударение во второй части
+        val seen = ArrayList<String>()
+        val third = object : StressModels {
+            override fun accentor(words: List<String>) = Pair(
+                Array(words.size) { FloatArray(10).also { it[2] = 1f } }, Array(words.size) { FloatArray(7).also { it[0] = 1f } })
+                .also { seen += words }
+            override fun homo(ids: List<LongArray>, starts: LongArray, ends: LongArray) = FloatArray(ids.size) { 0.9f }
+        }
+        val s = Stress(d, third)
+        assertEquals("трёхметр+овый Четырехметр+овая трёхзв+ёздный", s.apply("трёхметровый Четырехметровая трёхзвёздный"))
+        assertEquals(listOf("двухметровый", "двухметровая", "двухзвёздный"), seen)
+        assertEquals("тр+ёх", s.apply("трёх"))
+    }
+
+    @Test fun yoFirstPartUnstressed() {
+        // 09.12.2026: «самол+ётостроения» — первая часть из списка; модель видит «е», ударение — лучшая гласная второй части,
+        // даже если в первой вероятность выше; «шёлковый» (вторая часть на «в») и слова не из списка — по-старому, на «ё»
+        val seen = ArrayList<String>()
+        val m = object : StressModels {
+            override fun accentor(words: List<String>) = Pair(
+                Array(words.size) { FloatArray(10).also { it[1] = 1f; it[5] = 0.9f } }, Array(words.size) { FloatArray(7).also { it[0] = 1f } })
+                .also { seen += words }
+            override fun homo(ids: List<LongArray>, starts: LongArray, ends: LongArray) = FloatArray(ids.size) { 0.9f }
+        }
+        assertEquals("Самолётостро+ения ш+ёлковый вес+ёлого", Stress(d, m).apply("Самолётостроения шёлковый весёлого"))
+        assertEquals("самолетостроения", seen[0])
+        // суффиксы «-ов-/-оват-» и «приёмочный» — на «ё»; «тёмноволосый» (вторая часть на «в», но не суффикс) — во второй части
+        assertEquals("ш+ёлковыми зел+ёноватый при+ёмочный тёмнов+олосый ж+ёсткостью",
+            Stress(d, m).apply("шёлковыми зелёноватый приёмочный тёмноволосый жёсткостью"))
+        assert("темноволосый" in seen && "шелковыми" !in seen)
+    }
+
     @Test fun systemStressFixesOct28() {
         // жалобы 28.10.2026: однозначные слова, модель ставила иначе
         val dict = ru.kost.ruvoice.DictCache.stress(listOf(File(TestData.root(), "app/src/main/assets/dicts/stress/Системный.txt")))

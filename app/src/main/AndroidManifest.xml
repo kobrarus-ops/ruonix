@@ -11,9 +11,16 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- RuVoice 1.1.7: процессор не засыпает посреди счёта при погасшем экране (SileroTtsService.keepCpu) -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Обновление без магазина: приложение само качает APK с сервера и отдаёт его системному
          установщику. Пользователь разрешает установку из этого источника один раз. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Google TV (leanback) показывает в списке приложений ТОЛЬКО активности с категорией
+         LEANBACK_LAUNCHER. Без этих строк движок на приставке установлен, но в меню его нет.
+         required=false — приложение остаётся обычным и на телефонах. -->
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <!-- Службы доступности видны движку (Android 11+): по ним ScreenReaders узнаёт экранного чтеца
          среди отправителей запросов. Разрешения это не даёт — только видимость пакетов. -->
     <queries>
@@ -70,11 +77,18 @@
         <!-- configChanges: диалоги ударений/замен не DialogFragment, при пересоздании окна
              поворотом они теряли бы ввод — поворот обрабатываем сами (ничего не делаем). -->
         <activity android:name=".SettingsActivity" android:exported="true" android:label="@string/app_name"
+            android:banner="@drawable/tv_banner"
             android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Отдельный фильтр для Google TV: лаунчер приставки ищет именно LEANBACK_LAUNCHER
+                 и без него приложение в меню не попадает. -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.speech.tts.engine.CONFIGURE_ENGINE" />

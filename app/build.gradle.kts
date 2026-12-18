@@ -17,11 +17,11 @@ android {
         minSdk = 24
         targetSdk = 35
         // Схема версий (вариант А): имя = база апстрима + номер нашей сборки на этой базе,
-        // код = код апстрима × 100 + номер сборки. 1.1.4 → 10104 → 1010401.
+        // код = код апстрима × 100 + номер сборки. 1.1.7 → 10107 → 1010701.
         // Обновление сравнивает ТОЛЬКО versionCode, поэтому он обязан строго расти.
-        versionCode = 1010401
-        versionName = "1.1.4-ruonix.1"
-        buildConfigField("String", "UPSTREAM", "\"1.1.4\"")
+        versionCode = 1010701
+        versionName = "1.1.7-ruonix.1"
+        buildConfigField("String", "UPSTREAM", "\"1.1.7\"")
         // Адрес раздачи обновлений и паков. Значение НЕ в git: personal — из gradle.properties
         // (ruonix.updateBase), public — из переменной окружения RUONIX_UPDATE_BASE.
         // Пусто — приложение считает, что проверка обновлений недоступна.
@@ -32,7 +32,9 @@ android {
         // У личной сборки (personal) пусто — она ходит на свой сервер из gradle.properties.
         buildConfigField("String", "UPDATE_REPO", "\"kobrarus-ops/ruonix\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        ndk { abiFilters += listOf("arm64-v8a") }
+        // Сборка только под 32 бита — для 32-битных устройств (ТВ-приставка RockTek GT1).
+        // ONNX Runtime 1.32.0 содержит готовую armeabi-v7a-сборку, паки голосов от ABI не зависят.
+        ndk { abiFilters += listOf("armeabi-v7a") }
     }
     // full — модель v5_5_ru в APK (app/src/full/assets/silero), lite — без неё: штатные голоса ставятся
     // паком ruvoice-pack-ru.zip, обновление приложения не тянет 85 МБ модели. applicationId и versionCode
